@@ -1,4 +1,4 @@
-FROM php:8.5-apache
+FROM php:8.6-apache
 
 # Системные библиотеки для PHP-расширений
 RUN apt-get update \
