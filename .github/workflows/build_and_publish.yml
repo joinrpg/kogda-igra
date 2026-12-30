@@ -243,7 +243,7 @@ jobs:
 
     steps:
     - name: Mirror kogda-igra image to Yandex
-      uses: joinrpg/deploy-actions/yandex-mirror@v1.2
+      uses: joinrpg/deploy-actions/yandex-mirror@v1.2.1
       with:
         artifact: ${{ env.IMAGE_ARTIFACT }}
         yc-sa-id: ajel4lr42aqnr553sueg  # joinrpg-ci-uploader
