@@ -15,9 +15,10 @@ docker compose up --build
 
 `public_html/` монтируется как bind mount, поэтому изменения в PHP-файлах видны сразу без пересборки. Переменные окружения берутся из `.env` (не в репо) и жёстко заданных значений в `docker-compose.yml`.
 
-CI/CD: GitHub Actions собирает образ и пушит его в два реестра:
+CI/CD: GitHub Actions собирает образ и пушит его в три реестра:
 - `ghcr.io/joinrpg/kogda-igra` (вкл. тег `latest`) — публичный. Его анонимно тянут внешние потребители: compat-тесты в [kogda-igra-net](https://github.com/joinrpg/kogda-igra-net), в т.ч. на PR из форков. Не убирать.
 - `cr.selcloud.ru/joinrpg/kogda-igra` (Selectel Container Registry) — тот же образ с теми же тегами; пушит CI с GitHub Secrets `SELECTEL_CR_USERNAME`/`SELECTEL_CR_PASSWORD`. Из него деплоится кластер: digest берётся с теми же секретами, под тянет образ через pull-секрет `craas-auth`, который создаёт интеграция кластера Selectel с Container Registry.
+- `cr.yandex/crp3fr717nr1rn78qeij/kogda-igra` (Yandex Container Registry) — тот же образ с теми же тегами, на время переезда в Yandex Cloud; пушит CI с GitHub Secret `YANDEX_CR_SA_KEY_JSON`. Кластер из него пока не деплоится.
 
 Версионирование — SemVer через PowerShell-скрипт. Деплой в Kubernetes через `kubectl apply` + kustomize. Деплой на prod — ручной (`workflow_dispatch`, `deploy_prod.yml`), на dev — автоматический после успешного «Build and publish» в master (`deploy_dev_auto.yml`) и вручную через `deploy_dev.yml`.
 
