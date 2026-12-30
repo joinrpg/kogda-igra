@@ -135,11 +135,11 @@ jobs:
           cache: true
           cache-dependency-path: kogda-igra-net/Directory.Packages.props
 
-      # Аргументы после "--" — для Microsoft.Testing.Platform (TUnit), см. kogda-igra-net.
+      # --results-directory — опция самого dotnet test, без разделителя "--": SDK 11 с ним падает с кодом 5.
       # Если сайт не поднялся, в CI тесты падают, а не пропускаются.
       - name: Test
         working-directory: kogda-igra-net
-        run: dotnet test -c Release -- --results-directory ./TestResults
+        run: dotnet test -c Release --results-directory ./TestResults
 
       - name: Save test results to artifacts
         uses: actions/upload-artifact@v7  # HTML-отчёт TUnit
