@@ -57,7 +57,8 @@ jobs:
         with:
           name: ${{ env.IMAGE_ARTIFACT }}
           path: ${{ runner.temp }}/image.tar
-          retention-days: 1
+          retention-days: 7  # запас, чтобы перезапустить только yandex-mirror
+          overwrite: true  # иначе перезапуск всего прогона упадёт: артефакт с таким именем уже есть
 
   # Compat-тесты из kogda-igra-net против образа, собранного из этого коммита.
   # Тесты читают схему БД из /db-init образа, так что изменения схемы тоже проверяются.
@@ -157,6 +158,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      version: ${{ steps.outputs.outputs.version }}
+      is-release: ${{ steps.outputs.outputs.is-release }}
 
     steps:
     - name: Checkout Repo
@@ -172,6 +176,12 @@ jobs:
       env:
         REF_NAME: ${{ github.ref_name }}
         REF_TYPE: ${{ github.ref_type }}
+
+    - name: Export version  # для джоба yandex-mirror
+      id: outputs
+      run: |
+        echo "version=${CALCULATED_VERSION}" >> "${GITHUB_OUTPUT}"
+        echo "is-release=${CALCULATED_VERSION_IS_RELEASE}" >> "${GITHUB_OUTPUT}"
 
     - uses: actions/download-artifact@v8
       with:
@@ -216,20 +226,41 @@ jobs:
           fi
         done
 
-    # TODO: на время переезда в Yandex Cloud пишем в оба облака.
-    # Отдельно и последним: сбой Yandex не должен мешать публикации в реестры, которыми уже пользуются.
-    # Но сборка при этом красная, и deploy_dev_auto не запустится: так отставшее зеркало сразу заметно.
+  # TODO: на время переезда в Yandex Cloud пишем в оба облака (joinrpg/joinrpg-net#6939).
+  # Отдельный джоб после публикации: сбой Yandex не должен мешать реестрам, которыми уже пользуются.
+  # Но прогон при этом красный, и deploy_dev_auto не запустится: так отставшее зеркало сразу заметно.
+  # environment действует на джоб целиком и доступен только master и тегам v*, поэтому ручной запуск
+  # с другой ветки публикует образ в ghcr.io и Selectel, а этот джоб пропускает.
+  yandex-mirror:
+    name: Mirror to Yandex
+    needs: publish
+    if: github.ref == 'refs/heads/master' || github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    # К этому environment привязан сервисный аккаунт в Yandex Cloud: имя входит в subject токена, не менять.
+    environment: yc-registry
+    permissions:
+      id-token: write  # вход в Yandex Cloud через GitHub OIDC, без ключа
+
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: ${{ env.IMAGE_ARTIFACT }}
+        path: ${{ runner.temp }}
+
+    - name: Load kogda-igra image
+      run: docker load --input ${{ runner.temp }}/image.tar
+
     - name: Log in to Yandex Container Registry
       uses: yc-actions/yc-cr-login@v3
       with:
-        yc-sa-json-credentials: ${{ secrets.YANDEX_CR_SA_KEY_JSON }}
+        yc-sa-id: ajel4lr42aqnr553sueg  # joinrpg-ci-uploader
 
     - name: Push kogda-igra image to Yandex
       uses: joinrpg/deploy-actions/mirror-images@v1.1
       with:
         registry: cr.yandex/crp3fr717nr1rn78qeij
-        version: ${{ env.CALCULATED_VERSION }}
+        version: ${{ needs.publish.outputs.version }}
         source-tag: latest  # локальный образ из артефакта, версии в его теге нет
-        push-latest: ${{ env.CALCULATED_VERSION_IS_RELEASE }}
+        push-latest: ${{ needs.publish.outputs.is-release }}
         images: |
           ${{ env.APP_NAME }}=kogda-igra
