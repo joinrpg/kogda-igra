@@ -242,22 +242,11 @@ jobs:
       id-token: write  # вход в Yandex Cloud через GitHub OIDC, без ключа
 
     steps:
-    - uses: actions/download-artifact@v8
+    - name: Mirror kogda-igra image to Yandex
+      uses: joinrpg/deploy-actions/yandex-mirror@v1.2
       with:
-        name: ${{ env.IMAGE_ARTIFACT }}
-        path: ${{ runner.temp }}
-
-    - name: Load kogda-igra image
-      run: docker load --input ${{ runner.temp }}/image.tar
-
-    - name: Log in to Yandex Container Registry
-      uses: yc-actions/yc-cr-login@v3
-      with:
+        artifact: ${{ env.IMAGE_ARTIFACT }}
         yc-sa-id: ajel4lr42aqnr553sueg  # joinrpg-ci-uploader
-
-    - name: Push kogda-igra image to Yandex
-      uses: joinrpg/deploy-actions/mirror-images@v1.1
-      with:
         registry: cr.yandex/crp3fr717nr1rn78qeij
         version: ${{ needs.publish.outputs.version }}
         source-tag: latest  # локальный образ из артефакта, версии в его теге нет
