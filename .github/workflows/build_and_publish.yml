@@ -215,3 +215,24 @@ jobs:
             docker push ${APP_IMAGE_ID}:latest
           fi
         done
+
+    # TODO: на время переезда в Yandex Cloud пишем в оба облака.
+    # Отдельно и последним: сбой Yandex не должен мешать публикации в реестры, которыми уже пользуются.
+    - name: Log in to Yandex Container Registry
+      uses: yc-actions/yc-cr-login@v3
+      with:
+        yc-sa-json-credentials: ${{ secrets.YANDEX_CR_SA_KEY_JSON }}
+
+    - name: Push kogda-igra image to Yandex
+      env:
+        YANDEX_IMAGE_ID: cr.yandex/crp3fr717nr1rn78qeij/kogda-igra
+      run: |
+        set -euo pipefail
+        tags=( "${CALCULATED_VERSION,,}" )
+        if [[ "${CALCULATED_VERSION_IS_RELEASE}" == "True" ]]; then
+          tags+=( latest )
+        fi
+        for tag in "${tags[@]}"; do
+          docker tag "${APP_NAME}" "${YANDEX_IMAGE_ID}:${tag}"
+          docker push "${YANDEX_IMAGE_ID}:${tag}"
+        done
